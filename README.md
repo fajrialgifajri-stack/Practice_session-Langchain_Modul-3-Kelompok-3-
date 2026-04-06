@@ -1,128 +1,197 @@
-# Smart Clothing Store Chatbot — Pendekatan A (LangGraph Multi-Node)
+# 🛍️ Shopping Assistant
 
-Chatbot toko pakaian yang dibangun dengan **LangGraph** menggunakan arsitektur multi-node.
-Setiap pertanyaan user diklasifikasikan terlebih dahulu oleh `filter_agent`,
-lalu diteruskan ke node spesialis yang sesuai.
+Chatbot asisten belanja berbasis **LangGraph** untuk **Toko Pakaian Purwadhika**. Chatbot ini menggunakan arsitektur multi-agent dengan routing otomatis untuk menjawab pertanyaan seputar produk, promo, maupun pertanyaan umum.
 
----
+## Fitur
+
+- **Multi-agent routing** — pertanyaan diklasifikasikan secara otomatis ke agent yang tepat (produk, promo, atau umum)
+- **Dua mode output** — `invoke` untuk respons penuh sekaligus, `stream` untuk output bertahap per node
+- **Memori percakapan** — menyimpan hingga 10 pesan terakhir sebagai konteks
+- **Semantic search** — pencarian produk berbasis vektor menggunakan Qdrant (opsional)
+- **Promo dinamis** — promo disesuaikan otomatis berdasarkan hari
 
 ## Arsitektur
 
 ```
-START → filter_agent → (classify_flow) → product_agent ┐
-                                        → promo_agent   ├→ END
-                                        → basic_agent  ┘
+User Input
+    │
+    ▼
+┌─────────────┐
+│ filter_agent│  → Mengklasifikasikan intent: product / promo / other
+└──────┬──────┘
+       │
+  ┌────┴──────────────┐
+  ▼         ▼         ▼
+product   promo     basic
+ agent    agent     agent
+  │         │         │
+  └────┬────┘─────────┘
+       ▼
+   Response
 ```
 
-### Komponen utama
+| Agent | Tugas |
+|---|---|
+| `filter_agent` | Mengklasifikasikan pertanyaan user menjadi `product`, `promo`, atau `other` |
+| `product_agent` | Menjawab pertanyaan seputar produk yang tersedia di toko |
+| `promo_agent` | Menjawab pertanyaan seputar promo yang berlaku hari ini |
+| `basic_agent` | Menjawab pertanyaan umum di luar topik produk dan promo |
 
-| Komponen | File | Fungsi |
-|---|---|---|
-| `State` | `graph/state.py` | TypedDict dengan `messages` (add_messages) dan `history` |
-| `filter_agent` | `graph/nodes.py` | Mengklasifikasi intent → `product` / `promo` / `other` |
-| `classify_flow` | `graph/nodes.py` | Routing function — menentukan node berikutnya |
-| `product_agent` | `graph/nodes.py` | Menjawab pertanyaan tentang produk |
-| `promo_agent` | `graph/nodes.py` | Menjawab pertanyaan tentang promo |
-| `basic_agent` | `graph/nodes.py` | Menjawab pertanyaan umum |
-| Graph assembly | `graph/workflow.py` | Merakit dan compile semua node |
+## Struktur Project
 
----
+```
+shopping-assistant/
+├── main.py                         # Entry point aplikasi
+├── requirements.txt                # Dependensi project
+├── pyproject.toml                  # Konfigurasi package
+├── data/
+│   └── amazon_products.csv         # Dataset produk Amazon (untuk Qdrant)
+├── scripts/
+│   └── load_qdrant.py              # Script untuk load data ke Qdrant
+└── shopping_assistant/
+    ├── __init__.py
+    ├── config.py                   # Konfigurasi LLM, embeddings, dan Qdrant
+    ├── dummy_data/
+    │   ├── products.py             # Data dummy produk toko
+    │   └── promos.py               # Data dummy promo harian
+    ├── graph/
+    │   ├── nodes.py                # Definisi semua agent node
+    │   ├── state.py                # Definisi State (TypedDict)
+    │   └── workflow.py             # Definisi graph dan routing logic
+    └── utils/
+        └── retriever.py            # Utility semantic search via Qdrant
+```
 
-## Cara Install & Run
+## Prasyarat
 
-### 1. Clone / download project ini
+- Python 3.10+
+- [OpenAI API Key](https://platform.openai.com/api-keys)
+- [Qdrant](https://qdrant.tech/) Cloud account *(opsional, untuk semantic search)*
+
+## Instalasi
+
+### 1. Clone repository
 
 ```bash
-cd clothing-bot-a
+git clone https://github.com/nadifwahdi/purwadhika-repo.git
+cd purwadhika-repo/shopping-assistant
 ```
 
-### 2. Install dependencies
+### 2. Buat dan aktifkan virtual environment
+
+```bash
+python -m venv venv
+
+# macOS / Linux
+source venv/bin/activate
+
+# Windows
+venv\Scripts\activate
+```
+
+### 3. Install dependensi
 
 ```bash
 pip install -r requirements.txt
+pip install -e .
 ```
 
-### 3. Set API Key
+### 4. Konfigurasi environment variables
 
-Salin file `.env` dan isi dengan API key OpenAI kamu:
+Buat file `.env` di dalam folder `shopping-assistant/`:
 
 ```bash
-cp .env .env.local
-# edit .env — ganti 'your-api-key-here' dengan key asli
+cp .env.example .env
 ```
 
-Atau set langsung di terminal:
+Isi file `.env` dengan kredensial kamu:
 
-```bash
-export OPENAI_API_KEY=sk-...
+```env
+OPENAI_API_KEY=sk-...
+
+# Opsional — hanya diperlukan jika menggunakan Qdrant
+QDRANT_API_KEY=your_qdrant_api_key
+QDRANT_URL=https://your-cluster.qdrant.io
 ```
 
-### 4. Jalankan chatbot
+## Menjalankan Aplikasi
 
 ```bash
 python main.py
 ```
 
----
-
-## Contoh Output
+Saat dijalankan, kamu akan diminta memilih mode output:
 
 ```
+============================================================
+Pilih mode chatbot (invoke/stream) [default invoke]:
 ============================================================
 🛍️  Selamat datang di Toko Pakaian Purwadhika!
    Ketik 'quit' / 'exit' / 'q' untuk keluar.
 ============================================================
-
-Anda: Produk apa saja yang dijual?
-   [routing] intent terdeteksi: 'product'
-
-🤖 Bot: Halo! Terima kasih sudah mampir ke Toko Pakaian Purwadhika! 😊
-Kami menjual berbagai produk fashion berkualitas:
-1. Celana Panjang Pria — Rp299.000
-2. Pakaian Wanita — Rp189.000
-...
-
-Anda: Ada promo hari ini?
-   [routing] intent terdeteksi: 'promo'
-
-🤖 Bot: Wah, kebetulan! Kalau hari ini Jumat, ada TGIF Sale diskon 30% ...
-
-Anda: Toko buka sampai jam berapa?
-   [routing] intent terdeteksi: 'other'
-
-🤖 Bot: Toko kami buka Senin–Sabtu pukul 09.00–21.00 ...
+Anda: _
 ```
 
----
+| Mode | Deskripsi |
+|---|---|
+| `invoke` | Menampilkan respons final setelah semua node selesai diproses |
+| `stream` | Menampilkan output setiap node secara bertahap beserta info routing |
 
-## Struktur Folder
+## Penggunaan Qdrant (Opsional)
 
-```
-clothing-bot-a/
-├── main.py              # Entry point, CLI loop
-├── requirements.txt
-├── .env                 # API key (jangan di-commit ke git)
-├── graph/
-│   ├── __init__.py
-│   ├── state.py         # TypedDict State definition
-│   ├── nodes.py         # Semua node + routing function
-│   └── workflow.py      # StateGraph assembly + compile
-└── data/
-    ├── __init__.py
-    ├── products.py      # Data produk
-    └── promos.py        # Data promo
+Fitur ini memungkinkan pencarian produk secara semantik menggunakan dataset Amazon.
+
+### 1. Pastikan kredensial Qdrant sudah diisi di `.env`
+
+### 2. Load data ke Qdrant
+
+```bash
+python scripts/load_qdrant.py
 ```
 
----
+Script ini akan membaca `data/amazon_products.csv`, mengubah setiap produk menjadi dokumen vektor, dan meng-upload-nya ke koleksi `amazon_products` di Qdrant.
 
-## Catatan Penting
+### 3. Gunakan retriever di kode kamu
 
-- **`messages[0]` bukan `messages[-1]`** — di `product_agent`, `promo_agent`, dan `basic_agent`,
-  selalu ambil `messages[0]` (pertanyaan asli user). `messages[-1]` berisi output filter_agent
-  yaitu string `"product"` / `"promo"` / `"other"`.
+```python
+from shopping_assistant.utils.retriever import retrieve_documents
 
-- **`add_messages`** — operator ini membuat setiap return `{"messages": [...]}` di-append
-  ke list, bukan menimpa. Tanpa ini, riwayat pesan akan hilang setiap giliran.
+results = retrieve_documents(
+    collection_name="amazon_products",
+    query="laptop gaming dengan harga terjangkau",
+    top_k=5
+)
+```
 
-- **Prompt filter_agent harus eksplisit** — instruksikan LLM untuk hanya menjawab satu kata
-  tanpa tanda baca agar `classify_flow` bisa match dengan benar.
+## Contoh Percakapan
+
+```
+Anda: ada jaket apa saja?
+🔀 Routing ke agent product
+🤖 product_agent:
+Halo! Kami punya koleksi jaket keren dengan harga Rp399.000, mulai dari
+jaket denim, bomber, hingga windbreaker. Mau saya bantu pilihkan yang
+sesuai selera kamu? 😊
+
+Anda: ada promo hari ini?
+🔀 Routing ke agent promo
+🤖 promo_agent:
+Selamat! Hari ini Jumat, ada diskon 30% untuk semua produk. Yuk,
+manfaatkan promo ini sekarang! 🎉
+
+Anda: toko buka sampai jam berapa?
+🔀 Routing ke agent basic
+🤖 basic_agent:
+Toko kami buka setiap hari pukul 09.00–21.00 WIB. Ada yang bisa
+saya bantu lagi? 😊
+```
+
+## Teknologi yang Digunakan
+
+| Library | Fungsi |
+|---|---|
+| [LangGraph](https://langchain-ai.github.io/langgraph/) | Orkestrasi multi-agent graph |
+| [LangChain](https://python.langchain.com/) | Abstraksi LLM dan tooling |
+| [OpenAI GPT-4o-mini](https://platform.openai.com/) | Model bahasa utama |
+| [Qdrant](https://qdrant.tech/) | Vector database untuk semantic search |
+| [python-dotenv](https://pypi.org/project/python-dotenv/) | Manajemen environment variables |

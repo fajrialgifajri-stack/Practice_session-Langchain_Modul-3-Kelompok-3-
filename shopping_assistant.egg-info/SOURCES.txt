@@ -1,0 +1,17 @@
+README.md
+pyproject.toml
+./scripts/load_qdrant.py
+./shopping_assistant/__init__.py
+./shopping_assistant/config.py
+./shopping_assistant/dummy_data/__init__.py
+./shopping_assistant/dummy_data/products.py
+./shopping_assistant/dummy_data/promos.py
+./shopping_assistant/graph/__init__.py
+./shopping_assistant/graph/nodes.py
+./shopping_assistant/graph/state.py
+./shopping_assistant/graph/workflow.py
+./shopping_assistant/utils/retriever.py
+shopping_assistant.egg-info/PKG-INFO
+shopping_assistant.egg-info/SOURCES.txt
+shopping_assistant.egg-info/dependency_links.txt
+shopping_assistant.egg-info/top_level.txt
