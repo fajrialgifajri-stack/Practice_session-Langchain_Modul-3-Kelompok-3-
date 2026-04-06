@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 .env
 venv/
+"data/amazon_products.csv" 
+".env" 
+"shopping_assistant.egg-info/" 
